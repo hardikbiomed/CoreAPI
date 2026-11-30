@@ -4133,51 +4133,27 @@ paths:
       operationId: getAvailableSlots
       tags:
       - Appointment
-      summary: Get the bookable slots of a doctor for one date
+      summary: Get a doctor's weekly appointment template
       description: >-
-        Returns the free slots the server computes from the doctor's ranges, slot start setting, and
-        existing appointments (PREF-C-015). Any signed-in user may read it, including staff
-        (PREF-C-003). Staff cannot read or change the schedule itself.
+        Returns the doctor's weekly ranges and slot start setting (DoctorSchedule). The ranges repeat every
+        week; the server does not filter by date. The client maps the chosen date to its weekday, builds the
+        slots, and the create or reschedule call rejects a time that overlaps an existing appointment
+        (PREF-C-015, PREF-X-D19). Any signed-in user may read it, including staff (PREF-C-003).
       parameters:
       - name: doctorID
         in: query
         required: true
         schema:
           type: string
-      - name: date
-        in: query
-        required: true
-        description: Local clinic date, YYYY-MM-DD.
-        schema:
-          type: string
-          format: date
-      - name: excludeAppointUUID
-        in: query
-        required: false
-        description: >-
-          Appointment being rescheduled. Its own time is not counted as busy, so its current slot stays
-          available (APT-C-031, PREF-X-D16).
-        schema:
-          type: string
-      - name: durationMinutes
-        in: query
-        required: true
-        description: Visit length. Only 10, 15, or 20 minutes are offered (PREF-C-017).
-        schema:
-          type: integer
-          enum:
-          - 10
-          - 15
-          - 20
       responses:
         '200':
-          description: The free slots for the date. An empty list comes with a reason.
+          description: The doctor's weekly ranges and slot start setting.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AvailableSlots'
+                $ref: '#/components/schemas/DoctorSchedule'
         '400':
-          description: A parameter is missing or invalid.
+          description: doctorID is missing.
       security:
       - SecurityScheme: []
   /api/workspace/licenseInfo:
@@ -4289,7 +4265,9 @@ components:
           - $ref: '#/components/schemas/SlotStartMode'
         ranges:
           type: array
-          description: Availability ranges for the week. A weekday with no range is closed.
+          description: >-
+            Suggested availability ranges for the week. A weekday with no range has no suggested slots, but a
+            user may still book a custom time (extended hours).
           items:
             $ref: '#/components/schemas/DoctorScheduleRange'
     AffectedAppointment:
@@ -4318,54 +4296,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AffectedAppointment'
-    TimeSlot:
-      type: object
-      required:
-      - startTime
-      - endTime
-      properties:
-        startTime:
-          type: string
-          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
-        endTime:
-          type: string
-          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
-    AvailableSlots:
-      type: object
-      required:
-      - doctorID
-      - date
-      - durationMinutes
-      - reason
-      - slots
-      properties:
-        doctorID:
-          type: string
-        date:
-          type: string
-          format: date
-        durationMinutes:
-          type: integer
-          enum:
-          - 10
-          - 15
-          - 20
-        reason:
-          type: string
-          description: >-
-            OK when slots exist. NO_SCHEDULE: the doctor has no range at all (PREF-C-007). CLOSED_DAY: no
-            range on this weekday (PREF-C-006). NO_FREE_SLOT: ranges exist but no slot is free. PAST_DATE:
-            the date is before today.
-          enum:
-          - OK
-          - NO_SCHEDULE
-          - CLOSED_DAY
-          - NO_FREE_SLOT
-          - PAST_DATE
-        slots:
-          type: array
-          items:
-            $ref: '#/components/schemas/TimeSlot'
     ApplicationLicense:
       description: >-
         The license of an organization (tenant). Source: BackendMainServiceApp
