@@ -21,6 +21,8 @@ tags:
 - name: Login
 - name: MedicalPrescriptionConfig
 - name: Mfa
+- name: Order
+- name: OrderConfig
 - name: PDF
 - name: Patient
 - name: PatientBed
@@ -4203,6 +4205,391 @@ paths:
                 type: object
       security:
       - SecurityScheme: []
+  /api/orders:
+    get:
+      operationId: listOrders
+      tags:
+      - Order
+      summary: List orders (Orders tab, web and mobile, role-gated)
+      description: Orders for a date (default today, Asia/Kolkata) with optional filters. Results are cached per tenant, date, and filter values for 60 seconds (ORD-C-020).
+      parameters:
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/OrderStatus'
+      - name: orderType
+        in: query
+        schema:
+          type: string
+      - name: patientUUID
+        in: query
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: Matches patient name, UHID, or order number. Not cached.
+        schema:
+          type: string
+      - name: from
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderDTO'
+        '403':
+          description: Role required
+      security:
+      - SecurityScheme: []
+    post:
+      operationId: createOrder
+      tags:
+      - Order
+      summary: Create an order (DRAFT) from a prescription
+      description: Assigned doctor, while the prescription is editable (ORD-X-001). The order becomes PLACED when the prescription is finalized (ORD-X-015).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderDTO'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDTO'
+        '400':
+          description: Validation failed
+        '403':
+          description: Not the assigned doctor, or prescription not editable
+      security:
+      - SecurityScheme: []
+  /api/orders/{orderUUID}:
+    get:
+      operationId: getOrder
+      tags:
+      - Order
+      summary: Get an order with its status history
+      parameters:
+      - name: orderUUID
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDTO'
+        '404':
+          description: Order not found
+      security:
+      - SecurityScheme: []
+    put:
+      operationId: updateOrder
+      tags:
+      - Order
+      summary: Update an order allowed for its status
+      parameters:
+      - name: orderUUID
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderDTO'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDTO'
+        '409':
+          description: Order changed since it was read (expectedVersion)
+      security:
+      - SecurityScheme: []
+    delete:
+      operationId: deleteOrder
+      tags:
+      - Order
+      summary: Delete a DRAFT order
+      parameters:
+      - name: orderUUID
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted
+        '409':
+          description: Only DRAFT orders can be deleted
+      security:
+      - SecurityScheme: []
+  /api/orders/{orderUUID}/status:
+    post:
+      operationId: changeOrderStatus
+      tags:
+      - Order
+      summary: Move an order one step, or cancel it with a reason
+      description: COMPLETED is set here, on web only, by ROLE_ORDER_PROCESS (ORD-C-029). Cancel needs a reason.
+      parameters:
+      - name: orderUUID
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderStatusChange'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDTO'
+        '409':
+          description: Invalid transition or stale expectedVersion
+      security:
+      - SecurityScheme: []
+  /api/prescriptions/{prescriptionUUID}/orders:
+    get:
+      operationId: getPrescriptionOrders
+      tags:
+      - Order
+      summary: Orders of one prescription
+      parameters:
+      - name: prescriptionUUID
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderDTO'
+      security:
+      - SecurityScheme: []
+  /api/order-config/types:
+    get:
+      operationId: listOrderTypes
+      tags:
+      - OrderConfig
+      summary: List order types
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderType'
+      security:
+      - SecurityScheme: []
+    post:
+      operationId: createOrderType
+      tags:
+      - OrderConfig
+      summary: Create an order type (ROLE_ORDER_ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderType'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderType'
+        '409':
+          description: Code already exists
+      security:
+      - SecurityScheme: []
+  /api/order-config/types/{code}:
+    put:
+      operationId: updateOrderType
+      tags:
+      - OrderConfig
+      summary: Update an order type (ROLE_ORDER_ADMIN)
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderType'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderType'
+      security:
+      - SecurityScheme: []
+    delete:
+      operationId: deleteOrderType
+      tags:
+      - OrderConfig
+      summary: Delete an order type (ROLE_ORDER_ADMIN). Refused with 409 while existing orders reference the type.
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted
+        '409':
+          description: Order type is used by existing orders and cannot be deleted
+      security:
+      - SecurityScheme: []
+  /api/order-config/catalog:
+    get:
+      operationId: listCatalogItems
+      tags:
+      - OrderConfig
+      summary: List catalog items
+      parameters:
+      - name: type
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderCatalogItem'
+      security:
+      - SecurityScheme: []
+    post:
+      operationId: createCatalogItem
+      tags:
+      - OrderConfig
+      summary: Create a catalog item (ROLE_ORDER_ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCatalogItem'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderCatalogItem'
+        '409':
+          description: Code already exists
+      security:
+      - SecurityScheme: []
+  /api/order-config/catalog/{code}:
+    put:
+      operationId: updateCatalogItem
+      tags:
+      - OrderConfig
+      summary: Update a catalog item (ROLE_ORDER_ADMIN)
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCatalogItem'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderCatalogItem'
+      security:
+      - SecurityScheme: []
+    delete:
+      operationId: deleteCatalogItem
+      tags:
+      - OrderConfig
+      summary: Delete a catalog item (ROLE_ORDER_ADMIN). Always allowed; order items keep their own snapshot.
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted
+      security:
+      - SecurityScheme: []
 components:
   securitySchemes:
     SecurityScheme:
@@ -5524,3 +5911,225 @@ components:
         emailNotifications:
           type: boolean
           description: Email Notifications.
+    OrderStatus:
+      type: string
+      description: Order lifecycle (ORD-C-007). COMPLETED is set on web only.
+      enum:
+      - DRAFT
+      - PLACED
+      - IN_PROGRESS
+      - COMPLETED
+      - CANCELLED
+    OrderPriority:
+      type: string
+      description: Fixed in code (ORD-X-006, decided 2026-11-29).
+      enum:
+      - ROUTINE
+      - URGENT
+      - STAT
+    OrderItemDTO:
+      type: object
+      required:
+      - itemName
+      properties:
+        orderItemUUID:
+          type: string
+          readOnly: true
+        catalogCode:
+          type: string
+          description: Null for an external item.
+        itemCode:
+          type: string
+          maxLength: 40
+        itemName:
+          type: string
+          maxLength: 200
+        priceAmount:
+          type: number
+          format: double
+          minimum: 0
+          description: Price snapshot taken when the order is placed.
+        taxInPercentage:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: Tax snapshot (ORD-C-015).
+        billingItemID:
+          type: integer
+          readOnly: true
+          description: Billing line for this item (ORD-X-018).
+        cancelled:
+          type: boolean
+          readOnly: true
+    OrderStatusHistoryItem:
+      type: object
+      properties:
+        fromStatus:
+          $ref: '#/components/schemas/OrderStatus'
+        toStatus:
+          $ref: '#/components/schemas/OrderStatus'
+        changedBy:
+          type: string
+        changedAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+    OrderDTO:
+      type: object
+      required:
+      - orderTypeCode
+      - priority
+      - items
+      properties:
+        orderUUID:
+          type: string
+          readOnly: true
+        orderNumber:
+          type: string
+          readOnly: true
+          description: Human-readable number, never shown as the UUID (ORD-C-003).
+        patientUUID:
+          type: string
+        patientID:
+          type: string
+          readOnly: true
+          description: UHID shown to users.
+        patientName:
+          type: string
+          readOnly: true
+        patientAge:
+          type: string
+          readOnly: true
+        patientGender:
+          type: string
+          readOnly: true
+        visitUUID:
+          type: string
+        prescriptionUUID:
+          type: string
+          description: Null when not placed from a prescription.
+        appointmentUUID:
+          type: string
+        orderTypeCode:
+          type: string
+        external:
+          type: boolean
+          default: false
+        externalProviderName:
+          type: string
+          maxLength: 120
+        priority:
+          $ref: '#/components/schemas/OrderPriority'
+        clinicalIndication:
+          type: string
+          maxLength: 500
+        notes:
+          type: string
+          maxLength: 500
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/OrderItemDTO'
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        orderedByDoctorID:
+          type: string
+          readOnly: true
+        orderedByDoctorName:
+          type: string
+          readOnly: true
+        department:
+          type: string
+          readOnly: true
+        orderDate:
+          type: string
+          format: date
+          readOnly: true
+          description: Hospital-local date (ORD-X-011, Asia/Kolkata).
+        orderedAt:
+          type: string
+          format: date-time
+          readOnly: true
+        scheduledAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          readOnly: true
+          description: Optimistic lock.
+        statusHistory:
+          type: array
+          readOnly: true
+          items:
+            $ref: '#/components/schemas/OrderStatusHistoryItem'
+    OrderStatusChange:
+      type: object
+      required:
+      - toStatus
+      properties:
+        toStatus:
+          $ref: '#/components/schemas/OrderStatus'
+        reason:
+          type: string
+          maxLength: 300
+          description: Required for CANCELLED.
+        expectedVersion:
+          type: integer
+          description: Rejects the change with 409 when the order changed.
+    OrderType:
+      type: object
+      required:
+      - code
+      - name
+      - billingCategory
+      properties:
+        code:
+          type: string
+          maxLength: 20
+        name:
+          type: string
+          maxLength: 80
+        billingCategory:
+          type: string
+          enum:
+          - LAB
+          - IMAGING
+          - OTHER
+        orderNumberPrefix:
+          type: string
+          maxLength: 10
+    OrderCatalogItem:
+      type: object
+      required:
+      - code
+      - name
+      - orderTypeCode
+      - basePrice
+      - taxInPercentage
+      properties:
+        code:
+          type: string
+          maxLength: 40
+        name:
+          type: string
+          maxLength: 200
+        orderTypeCode:
+          type: string
+        department:
+          type: string
+          maxLength: 80
+        basePrice:
+          type: number
+          format: double
+          minimum: 0
+        taxInPercentage:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        sacCode:
+          type: string
+          maxLength: 8
