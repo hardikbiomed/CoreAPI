@@ -557,6 +557,33 @@ paths:
                 type: object
       security:
       - SecurityScheme: []
+  /api/bill/order/{orderUUID}:
+    post:
+      operationId: billOrder
+      tags:
+      - PatientBill
+      summary: Bill an imaging or lab order from the order screen. Creates the bill, or returns the bill that already charges the order.
+      parameters:
+      - name: orderUUID
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The bill for the order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientBillDTO'
+        '400':
+          description: The order has no visit
+        '404':
+          description: Order not found
+        '409':
+          description: The order is cancelled, or its type is not imaging or lab
+      security:
+      - SecurityScheme: []
   /api/bill/all/{date}:
     get:
       operationId: getAllBills
@@ -5163,6 +5190,9 @@ components:
           type: string
         billingDocumentNumber:
           type: string
+        referenceUUID:
+          type: string
+          description: UUID of the item this bill charges. Appointment for consultation, admission for admission, order for imaging or lab. Optional: a bill can be made for new items with no earlier reference.
         visitUUID:
           type: string
         patientUUID:
@@ -6060,6 +6090,10 @@ components:
           type: integer
           readOnly: true
           description: Optimistic lock.
+        billingUUID:
+          type: string
+          readOnly: true
+          description: Bill that charges this order. Null until the order is billed.
         statusHistory:
           type: array
           readOnly: true
