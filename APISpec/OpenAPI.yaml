@@ -1174,6 +1174,24 @@ paths:
                 type: object
       security:
       - SecurityScheme: []
+  /api/communication-templates/placeholders:
+    get:
+      operationId: getPlaceholderRequirements
+      tags:
+      - CommunicationTemplate
+      summary: Get Placeholder Requirements
+      description: Returns the placeholders that each communication template category and item must contain.
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CommunicationPlaceholderRequirement'
+      security:
+      - SecurityScheme: []
   /api/communication-templates/getConent/appointment/{appointmentUUID}/{type}:
     get:
       operationId: createAppointmentResponse
@@ -5896,6 +5914,18 @@ components:
         webContent:
           type: string
           description: Web Content.
+    CommunicationPlaceholderRequirement:
+      type: object
+      properties:
+        category:
+          type: string
+        itemInCategoty:
+          type: string
+        placeholders:
+          type: array
+          items:
+            type: string
+          description: Placeholder names the template message must contain, without braces.
     QuickShortCutPara:
       type: object
       properties:
