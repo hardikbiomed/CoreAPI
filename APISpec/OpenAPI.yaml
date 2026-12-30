@@ -1245,6 +1245,19 @@ paths:
       tags:
       - CommunicationTemplate
       summary: Get Billing Preview Template
+      description: Renders a preview PDF of the billing template for one bill type. The sample bill uses that bill type.
+      parameters:
+      - name: type
+        in: query
+        required: true
+        description: The bill type whose template is previewed.
+        schema:
+          type: string
+          enum:
+          - CONSULTATION
+          - ADMISSION
+          - IMAGING
+          - LAB
       requestBody:
         required: true
         content:
